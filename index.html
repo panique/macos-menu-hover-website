@@ -1,0 +1,411 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MenuHover: Hide App Menus in the Mac Menu Bar</title>
+<meta name="description" content="Hide app menus like File, Edit and View in your Mac menu bar and show them only on hover. For macOS 27 (Golden Gate). $1.99 on the App Store, free on GitHub.">
+<meta property="og:title" content="MenuHover: Hide App Menus in the Mac Menu Bar">
+<meta property="og:description" content="Hide app menus like File, Edit and View in your Mac menu bar and show them only on hover.">
+<link rel="icon" href="icon.png">
+<style>
+  :root {
+    color-scheme: light dark;
+    --ink: #1f1512; --soft: #4a3228; --panel: #fcfaf8; --panel-soft: #75665e;
+    --edge: rgb(0 0 0 / .12); --line: rgb(0 0 0 / .1); --press: rgb(60 30 15 / .14);
+    --button: #fff; --button-hover: #fff; --track: #d9d3cf;
+    --page: #fffaf5; --badge-edge: #000; --coral: #db5b3a; --cta: #c44724;
+    --demo: linear-gradient(90deg, #ee7f5b, #f6b48a, #fbd7ae);
+    --wall: #fbe3d3 url("wallpaper-light.jpg");
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --ink: #f8eee8; --soft: #f0dfd5; --panel: #241d1a; --panel-soft: #b7a399;
+      --edge: rgb(255 255 255 / .16); --line: rgb(255 255 255 / .12); --press: rgb(255 255 255 / .16);
+      --button: #3e3532; --button-hover: #4e4643; --track: #5a504b; --page: #171022; --badge-edge: rgb(255 255 255 / .2);
+      --demo: linear-gradient(90deg, #a8482f, #7e3c2d, #5a2e22);
+      --wall: #2a1238 url("wallpaper-dark.jpg");
+    }
+  }
+
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--page); color: var(--ink); font: 13px/1.35 -apple-system, BlinkMacSystemFont, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 0; }
+  a { color: inherit; }
+  :focus-visible { outline: 2px solid var(--cta); outline-offset: 2px; }
+  @media (prefers-color-scheme: dark) { :focus-visible { outline-color: #f0906c; } }
+
+  .desktop { position: relative; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; background: var(--wall) 100% 100% / cover; }
+
+  /* Menu bar */
+  .bar { position: absolute; inset: 0 0 auto; z-index: 2; height: 40px; padding: 0 12px; font-size: 16px; display: flex; align-items: center; user-select: none; -webkit-user-select: none; }
+  .bar > svg { flex: none; margin: -3px 4px 0 10px; fill: currentColor; }
+  .bar > strong { padding: 0 11px; }
+  .menus { display: flex; transition: opacity .2s ease-out; }
+  .hover-only .bar:not(.active) .menus:not(:has(:focus-visible)) { opacity: 0; pointer-events: none; transition-duration: .25s; }
+  .menu { position: relative; }
+  .menu > button { height: 30px; padding: 0 11px; border-radius: 6px; white-space: nowrap; }
+  .menu > button[aria-expanded="true"], .status[aria-expanded="true"] { background: var(--press); }
+  .sheet { position: absolute; top: 36px; left: 0; min-width: 220px; font-size: 15px; padding: 5px; border-radius: 10px; background: var(--panel); box-shadow: 0 0 0 1px var(--edge), 0 10px 30px rgb(70 25 8 / .25); }
+  .sheet > * { display: flex; justify-content: space-between; gap: 28px; padding: 4px 10px; border-radius: 6px; white-space: nowrap; cursor: default; }
+  .sheet kbd { font: inherit; opacity: .55; }
+  .sheet > *:hover { background: var(--cta); color: #fff; }
+  .right { margin-left: auto; display: flex; align-items: center; }
+  .status { width: 40px; height: 30px; border-radius: 6px; display: grid; place-items: center; }
+  time { padding: 0 10px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+  /* Points at the "View" menu. Hides while the pointer is close to it or on the menu bar */
+  .tip { position: absolute; z-index: 2; top: 50px; left: 0; pointer-events: none; color: #e0335f; transition: opacity .25s, visibility .25s; animation: wallpaper 12s linear infinite alternate; }
+  .tip.off { opacity: 0; visibility: hidden; }
+  .tip div { position: relative; translate: -50%; padding: 9px 15px 10px; border-radius: 11px; background: currentColor; font-size: 15px; font-weight: 600; white-space: nowrap; box-shadow: 0 8px 22px rgb(70 25 8 / .28); animation: bob 1.5s ease-in-out infinite alternate; }
+  .tip svg { position: absolute; bottom: calc(100% - 1px); left: 50%; margin-left: -11px; fill: currentColor; }
+  .tip span { color: #fff; }
+  /* The colors of the wallpaper's waves, from top to bottom and back */
+  @keyframes wallpaper { 0% { color: #dc4a0c; } 25% { color: #e03a3a; } 50% { color: #dc3377; } 75% { color: #ae3aae; } 100% { color: #7a44cc; } }
+  @keyframes bob { from { transform: translateY(6px); } to { transform: translateY(-3px); } }
+
+  /* The app's panel, measured from its source */
+  .panel { position: absolute; z-index: 1; top: 46px; right: 8px; width: 290px; padding: 12px; border-radius: 14px; background: var(--panel); box-shadow: inset 0 0 0 1px var(--edge), 0 14px 36px rgb(70 25 8 / .28); }
+  /* Points at the middle of the menu bar icon: the panel is 8px from the window edge, the icon 40px wide, the chevron 22px */
+  .panel .chevron { position: absolute; bottom: calc(100% - 1px); right: calc(var(--icon-right, 160px) + 1px); fill: var(--panel); }
+  .chevron path + path { fill: none; stroke: var(--edge); }
+  .panel header { display: flex; align-items: baseline; gap: 6px; padding: 0 4px; margin-bottom: 10px; }
+  .panel header strong { font-size: 14px; font-weight: 600; }
+  .panel header span { font-size: 11px; color: var(--panel-soft); }
+  .demo { position: relative; height: 92px; border-radius: 9px; overflow: hidden; background: var(--demo); }
+  .pills { position: absolute; top: 14px; left: 14px; display: flex; gap: 9px; }
+  .pills i { width: 36px; height: 12px; border-radius: 6px; background: #fff; box-shadow: 0 2px 5px rgb(150 55 25 / .18); }
+  .pills > i { width: 58px; }
+  .pills div { display: flex; gap: 9px; animation: menus 2.9s infinite; }
+  .pills div i { opacity: .72; }
+  .demo svg { position: absolute; top: 0; left: 0; overflow: visible; filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / .3)); transform: translate(144px, 20px); animation: pointer 2.9s infinite; }
+  /* Same rhythm as DemoView.loop(), starting when the pointer leaves the bar */
+  @keyframes pointer {
+    0% { transform: translate(144px, 20px); animation-timing-function: ease-in-out; }
+    15.5%, 50% { transform: translate(133px, 61px); animation-timing-function: ease-in-out; }
+    65.5%, 100% { transform: translate(144px, 20px); }
+  }
+  @keyframes menus { 0%, 3.5% { opacity: 1; } 12%, 62% { opacity: 0; } 69%, 100% { opacity: 1; } }
+
+  .row { display: flex; align-items: center; justify-content: space-between; padding: 0 4px; height: 34px; }
+  .row.main { font-size: 14px; font-weight: 600; margin-top: 8px; height: 32px; }
+  .row input { appearance: none; -webkit-appearance: none; margin: 0; width: 44px; height: 20px; border-radius: 10px; background: var(--track); transition: background .2s; }
+  .row input::before { content: ""; display: block; width: 26px; height: 16px; margin: 2px; border-radius: 8px; background: #fff; box-shadow: 0 1px 2px rgb(0 0 0 / .2); transition: transform .2s ease-out; }
+  .row input:checked { background: var(--coral); }
+  .row input:checked::before { transform: translateX(14px); }
+  .panel footer { display: flex; gap: 4px; margin-top: 4px; padding-top: 12px; border-top: 1px solid var(--line); }
+  .panel footer > * { height: 30px; min-width: 30px; display: grid; place-items: center; border-radius: 9px; background: var(--button); box-shadow: inset 0 0 0 1px var(--edge), 0 1px 3px rgb(0 0 0 / .07); transition: box-shadow .15s ease-out, background .15s ease-out; }
+  .panel footer > a:hover { background: var(--button-hover); box-shadow: inset 0 0 0 1px var(--edge), 0 2px 8px rgb(0 0 0 / .18); }
+  .panel footer > a:active { opacity: .6; }
+  .panel footer svg { display: block; fill: currentColor; }
+  .panel footer .coffee { padding: 0 10px; }
+  .panel footer button { margin-left: auto; padding: 0 12px; font-weight: 500; color: var(--panel-soft); opacity: .55; }
+
+  /* Hero */
+  main { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; padding: 72px 32px 40px clamp(40px, 10vw, 200px); }
+  h1 { margin: 0; text-wrap: balance; font-size: clamp(36px, 5.2vw, 72px); font-weight: 700; line-height: 1.04; letter-spacing: -.03em; }
+  .hint { margin: 18px 0 0; max-width: 27em; font-size: 19px; line-height: 1.45; color: var(--soft); }
+  .touch { display: none; }
+  @media (hover: none) { .touch { display: inline; } .mouse { display: none; } }
+  .ctas { display: flex; flex-wrap: wrap; gap: 24px 20px; margin-top: 32px; }
+  .cta p { margin: 16px 0 0; font-size: 14px; line-height: 1.4; color: var(--soft); }
+  .cta p strong { display: block; font-size: 19px; font-weight: 600; letter-spacing: -.01em; color: var(--ink); }
+  .same { margin: 26px 0 0; max-width: 36em; font-size: 15px; line-height: 1.45; color: var(--soft); }
+  .same span { display: inline-block; text-wrap: balance; }
+  .badge { display: block; height: 78px; border-radius: 17px; background: #000; border: 1px solid var(--badge-edge); transition: box-shadow .15s; }
+  .badge[href]:hover { box-shadow: 0 6px 20px rgb(60 20 5 / .35); }
+  .appstore { padding: 7px 14px; }
+  .badge img { display: block; width: 242px; height: 62px; }
+  /* Drawn like Apple's badge, so the two buttons match */
+  .github { display: flex; align-items: center; gap: 13px; padding: 0 30px 0 24px; color: #fff; text-decoration: none; }
+  .github svg { fill: currentColor; }
+  .github span { font-size: 13px; line-height: 1; }
+  .github strong { display: block; margin-top: 3px; font-size: 28px; font-weight: 500; line-height: 1; letter-spacing: -.02em; }
+  .fine { display: flex; flex-wrap: wrap; gap: 4px 18px; padding: 0 32px 24px clamp(40px, 10vw, 200px); color: var(--soft); }
+  .fine a { text-underline-offset: 3px; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); }
+  .fine a:hover { text-decoration-color: currentColor; }
+
+  /* Video */
+  .video { max-width: 1184px; margin: 0 auto; padding: 104px 32px 88px; }
+  h2 { margin: 0; font-size: clamp(30px, 3.6vw, 46px); font-weight: 700; line-height: 1.1; letter-spacing: -.025em; }
+  .video p { margin: 16px 0 40px; max-width: 34em; font-size: 19px; line-height: 1.5; color: var(--soft); }
+  video { display: block; width: 100%; height: auto; border-radius: 16px; background: #f9dfc6; box-shadow: 0 0 0 1px var(--edge), 0 24px 60px rgb(70 25 40 / .2); }
+  .end { max-width: 1184px; margin: 0 auto; padding: 0 32px 40px; display: flex; flex-wrap: wrap; gap: 6px 22px; font-size: 14px; color: var(--soft); }
+  .end a { text-underline-offset: 3px; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); }
+  .end a:hover { text-decoration-color: currentColor; }
+
+  /* Room to line the panel up with the right edge of the menu bar icon (--icon-right is measured below) */
+  @media (min-width: 1180px) {
+    .panel { right: var(--icon-right, 8px); }
+    .panel .chevron { right: 9px; }
+    h1 { font-size: clamp(36px, 4.6vw, 72px); }
+  }
+  /* Not enough room beside the panel: the hero moves below it */
+  @media (max-width: 920px) {
+    .desktop { background-position: 30% 100%; }
+    main { justify-content: flex-start; padding: 344px 24px 36px; }
+    .fine { padding: 0 24px 24px; }
+    .video { padding: 64px 24px 56px; }
+    .video p { font-size: 17px; margin-bottom: 28px; }
+    .end { padding: 0 24px 32px; }
+    .hint { font-size: 17px; margin-top: 12px; }
+    .ctas { margin-top: 24px; }
+  }
+  /* The tooltip would cover the panel, so the panel sits below it */
+  @media (max-width: 680px) {
+    .panel { top: 106px; }
+    .panel .chevron { display: none; } /* the panel no longer touches the menu bar */
+    main { padding-top: 396px; }
+  }
+  @media (max-width: 520px) {
+    h1 { font-size: min(36px, 9vw); }
+    .bar { padding: 0 4px; font-size: 15px; }
+    .bar > svg { margin: -3px 0 0 6px; }
+    .bar > strong { padding: 0 7px; }
+    .menu > button { padding: 0 7px; }
+    .menu:nth-child(4) { display: none; } /* no room for "Window" */
+    .menu:nth-child(n+4) .sheet { left: auto; right: 0; }
+    time { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) { *, ::before { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+</style>
+</head>
+<body>
+<div class="desktop hover-only" id="desktop">
+  <nav class="bar" id="bar" aria-label="Menu bar">
+    <svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg>
+    <strong>Finder</strong>
+    <div class="menus">
+      <div class="menu">
+        <button aria-expanded="false">File</button>
+        <div class="sheet" hidden>
+          <span>New Window<kbd>⌘N</kbd></span>
+          <span>Open…<kbd>⌘O</kbd></span>
+          <span>Close Window<kbd>⌘W</kbd></span>
+          <span>Save<kbd>⌘S</kbd></span>
+          <span>Print…<kbd>⌘P</kbd></span>
+        </div>
+      </div>
+      <div class="menu">
+        <button aria-expanded="false">Edit</button>
+        <div class="sheet" hidden>
+          <span>Undo<kbd>⌘Z</kbd></span>
+          <span>Redo<kbd>⇧⌘Z</kbd></span>
+          <span>Cut<kbd>⌘X</kbd></span>
+          <span>Copy<kbd>⌘C</kbd></span>
+          <span>Paste<kbd>⌘V</kbd></span>
+          <span>Select All<kbd>⌘A</kbd></span>
+        </div>
+      </div>
+      <div class="menu">
+        <button aria-expanded="false">View</button>
+        <div class="sheet" hidden>
+          <span>Show Sidebar<kbd>⌃⌘S</kbd></span>
+          <span>Zoom In<kbd>⌘+</kbd></span>
+          <span>Zoom Out<kbd>⌘−</kbd></span>
+          <span>Enter Full Screen<kbd>⌃⌘F</kbd></span>
+        </div>
+      </div>
+      <div class="menu">
+        <button aria-expanded="false">Window</button>
+        <div class="sheet" hidden>
+          <span>Minimize<kbd>⌘M</kbd></span>
+          <span>Zoom</span>
+          <span>Bring All to Front</span>
+        </div>
+      </div>
+      <div class="menu">
+        <button aria-expanded="false">Help</button>
+        <div class="sheet" hidden>
+          <span>Search</span>
+          <span>User Guide</span>
+          <span>What’s New</span>
+        </div>
+      </div>
+    </div>
+    <div class="right">
+      <button class="status" id="status" aria-label="MenuHover panel" aria-expanded="true" aria-controls="panel">
+        <svg width="21" height="21" viewBox="0 0 18 18" aria-hidden="true"><rect x=".75" y=".75" width="16.5" height="16.5" rx="4" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="4" y="4" width="7" height="3" rx="1.5" fill="currentColor"/></svg>
+      </button>
+      <time id="clock"></time>
+    </div>
+  </nav>
+
+  <div class="tip" id="tip" aria-hidden="true">
+    <div>
+      <svg width="22" height="10" viewBox="0 0 22 10"><path d="M0 10C5 10 8 1 11 1S17 10 22 10Z"/></svg>
+      <span class="mouse">Move your pointer here</span><span class="touch">Tap here</span>
+    </div>
+  </div>
+
+  <section class="panel" id="panel" aria-label="MenuHover">
+    <svg class="chevron" width="22" height="10" viewBox="0 0 22 10" aria-hidden="true"><path d="M0 10C5 10 8 1 11 1S17 10 22 10Z"/><path d="M0 9.5C5 9.5 8 1.5 11 1.5S17 9.5 22 9.5"/></svg>
+    <header><strong>MenuHover</strong><span>1.0.3</span></header>
+    <div class="demo" role="img" aria-label="Demo: the menu bar shows only the app name. When the pointer moves onto the menu bar, the app's menus appear.">
+      <div class="pills"><i></i><div><i></i><i></i><i></i><i></i></div></div>
+      <svg width="16" height="16" viewBox="0 0 16 16"><path d="M0 0V12.52L2.784 9.678 5.469 16 7.411 15.181 4.997 9.32H9.206Z" fill="#fff" stroke="#1f1512" stroke-width="2.5" stroke-linejoin="round" paint-order="stroke"/></svg>
+    </div>
+    <label class="row main">Show menus only on hover <input type="checkbox" role="switch" id="hover" checked></label>
+    <label class="row">Start at login <input type="checkbox" role="switch" checked></label>
+    <footer>
+      <a class="coffee" href="https://buymeacoffee.com/panique" title="Buy me a coffee"><svg width="100" height="22" viewBox="97 53 896 199" role="img" aria-label="Buy me a coffee"><path fill-rule="evenodd" d="M206.67 90.09C206.57 86.91 204.68 76.6 203.42 73.81C202.99 72.85 202.43 72 201.62 71.3C198.85 68.92 189.39 67.86 185.56 67.33C183.18 67.01 180.79 66.95 178.4 66.78C165.12 65.8 151.74 65.83 138.52 67.71C136.72 67.97 134.8 68.07 133.08 68.72C132.39 68.98 131.87 69.37 131.23 69.71C131.92 70.08 132.45 70.5 133.21 70.77C136.03 71.78 139.66 71.88 142.64 72.18C154 73.33 165.56 73.54 176.98 72.88C180.38 72.68 189.33 71.11 192.03 71.82C193.28 72.14 194.41 72.83 195.16 73.9C195.91 74.97 196.2 76.27 196.04 77.55C195.42 82.76 189.24 82.73 185.25 83.11C183.13 83.32 181.02 83.63 178.9 83.8C164.25 84.97 144.68 84.42 130.32 81.53C125.18 80.5 117.17 78.75 114.1 74.1C113.07 72.54 112.66 70.72 112.87 68.87C113.8 60.67 127.02 58.21 133.62 57.17C151.27 54.39 191.23 53.37 207.02 61.24C213.04 64.25 214.14 68.65 215.23 74.8C215.69 77.42 216.09 80.05 216.59 82.66C216.88 84.19 217.05 85.84 217.84 87.21C219.72 90.47 224.11 90.5 226.91 93.03C231.06 96.79 231.96 103.04 232.8 108.31C233.66 113.82 232.52 119.82 227.71 123.23C223.2 126.42 218.42 124.62 217.3 131.25C216.95 133.34 216.95 135.51 216.71 137.61C216.03 143.7 215.45 149.8 214.85 155.89C213.05 173.91 211.11 191.92 209.21 209.92C208.85 213.36 208.47 216.81 208.14 220.26C207.26 229.72 206.88 237.42 198.97 243.98C195.67 246.72 191.75 248.45 187.59 249.44C177.61 251.84 153.17 251.39 143.02 249.3C136.56 247.97 130.15 244.91 126.73 239C123.58 233.57 123.46 225.05 122.86 218.8C122.07 210.59 121.08 202.38 120.19 194.18C119.67 189.41 119.33 184.63 118.81 179.86C117.61 168.74 116.47 157.61 115.23 146.5C115.08 145.17 115.01 143.84 114.9 142.52C114.65 139.32 114.18 136.03 117.43 134.2C118.8 133.42 120.37 133.18 121.85 133.77C126.32 135.55 125.82 141.8 126.21 145.68C126.52 148.6 126.85 151.5 127.13 154.42C127.92 162.64 128.94 170.84 129.8 179.05C130.77 188.32 131.6 197.6 132.68 206.86C133.12 210.56 133.5 214.29 133.85 217.99C134.25 222.18 134.39 226.57 135.87 230.56C139.9 241.4 151.74 240.51 161.24 240.74C167.38 240.88 173.48 241.05 179.59 240.27C184.75 239.62 190.51 239.02 193.91 234.55C197.16 230.26 196.71 224.29 197.2 219.22C197.5 216.04 197.84 212.85 198.16 209.67C198.98 201.46 199.97 193.26 200.82 185.05C201.35 180.02 201.67 174.96 202.24 169.93C202.86 164.38 203.57 158.82 204 153.25C204.28 149.6 206.46 134.12 205.77 131.85C205.39 130.57 204.64 129.67 203.39 129.16C202.66 128.87 201.87 128.88 201.1 128.85C197.4 128.7 193.64 129.48 189.96 129.78C184.93 130.19 179.84 130.27 174.79 130.48C156.16 131.24 137.48 129.67 119.05 127.13C114.95 126.57 110.41 126.33 106.55 124.75C101.28 122.59 97.99 117.27 98.01 111.63C98.02 109.48 98.54 107.44 98.97 105.35C100.08 99.83 101.17 94.2 106.45 91.11C108.25 90.06 110.36 89.4 112.44 89.27C116.09 89.04 119.91 90.2 123.49 90.77C126.63 91.27 129.83 91.72 132.99 92C141.74 92.75 150.51 93.6 159.3 93.81C167.84 94.01 176.32 93.59 184.85 93.14C189.13 92.92 193.33 92.52 197.59 92.11C199.91 91.89 202.46 91.96 204.67 91.16C205.42 90.88 205.98 90.46 206.67 90.09ZM113.54 100.57C112.51 100.82 111.69 101.27 111 102.09C109.16 104.26 108.03 110.92 109.77 113.31C110.41 114.19 111.29 114.57 112.27 114.92C114.98 115.89 118.11 115.87 120.93 116.24C126.74 117.01 132.54 117.68 138.39 118.18C140.51 118.36 142.62 118.69 144.75 118.83C158.55 119.8 172.47 119.68 186.28 118.89C189.47 118.71 192.64 118.28 195.83 118.04C200.07 117.73 216.47 116.26 219.34 114.38C220.98 113.31 221.7 111.77 221.92 109.88C222.28 106.77 221.41 102.41 218.22 101.05C216.98 100.52 215.67 100.63 214.37 100.74C212.25 100.91 210.18 101.47 208.08 101.8C203.35 102.54 198.59 103.17 193.84 103.72C184.3 104.82 174.7 105.07 165.1 105.07C160.05 105.07 154.96 105.1 149.91 104.79C141.97 104.32 133.93 103.63 126.09 102.27C122.89 101.72 116.51 99.84 113.54 100.57ZM312.52 112.38C323.52 108.96 337.91 106.94 344.78 118.76C347.23 122.99 347.66 127.86 346.58 132.59C345.49 137.32 343.17 141.41 340.64 145.49C342.57 146.46 344.39 147.41 345.99 148.89C352.72 155.1 354.48 166.54 350.02 174.54C348.09 178 344.97 180.83 341.7 182.99C333.73 188.27 323.13 191.08 313.6 189.7C311.7 189.43 306.92 187.82 306.01 187.78C302.8 187.66 300.82 192.06 297.01 189.23C295.97 188.45 295.36 187.21 295.05 185.98C294.15 182.44 295.68 174.85 295.96 170.91C296.41 164.54 297.19 158.18 297.78 151.82C298.48 144.4 299.04 136.96 299.74 129.54C300.06 126.14 300.67 112.77 301.6 110.52C303.13 106.84 308.47 105.59 311.11 108.89C311.9 109.87 312.15 111.2 312.52 112.38ZM846.59 176.48C853.8 175.32 860.31 172.62 866.16 168.22C867.36 167.32 868.81 166.35 869.53 165C870.63 162.94 871.84 143.58 872.21 139.71C872.65 135.21 873.11 130.7 873.64 126.2C874.07 122.58 874.51 112.46 876.38 109.84C879.08 106.05 885.7 106.76 886.44 111.73C886.72 113.61 885.52 122.72 885.26 125.21C884.69 130.77 884.32 136.36 883.82 141.93C883.6 144.32 883.23 146.68 883.06 149.08C882.71 153.85 882.26 158.64 881.8 163.41C881.4 167.63 880.68 171.74 881.13 175.97C882.73 176.07 884.1 176.09 885.68 175.73C890.19 174.7 902.47 168.78 904.52 164.67C905.3 163.1 905.84 156.1 906.29 153.78C908.03 144.59 912.21 133.58 922.17 130.88C924.25 130.31 926.32 130.08 928.44 130.49C937.55 132.29 939.1 141.9 937.67 149.64C936.03 158.51 930.67 167.92 921.45 170.57C919.45 171.15 917.3 171.19 915.24 171.43C915.06 189.92 929.01 186.36 938.19 176.32C940.25 174.07 942.37 171.3 943.19 168.31C944.1 165.01 943.75 161.37 944.22 158C945.65 147.77 949.29 134.22 960.5 130.97C962.58 130.37 964.62 130.09 966.77 130.46C976.47 132.17 977.81 141.97 976.2 150.03C974.48 158.63 969.36 167.75 960.43 170.46C958.41 171.07 956.27 171.15 954.18 171.38C953.9 174.53 954.07 177.7 955.65 180.55C960.61 189.5 972.2 181.77 976.81 176.47C978.53 174.48 980.12 172.27 981.33 169.93C982.32 168.03 983.22 164.19 984.6 162.82C986.79 160.65 991.19 162.05 991.76 165.09C992.23 167.59 988.06 175.79 986.72 178.22C984.95 181.43 982.79 184.65 980.1 187.16C973.49 193.32 961.32 197.33 952.86 192.9C948.89 190.83 947.12 187.17 944.45 183.83C942.69 185.82 940.91 187.81 938.73 189.36C931.23 194.73 918.95 197.57 911.35 190.96C906.81 187.02 906.93 182.92 904.42 178.1C901.11 180.34 897.71 182.32 894.17 184.19C895.28 186.75 896.8 189.09 897.76 191.74C900.91 200.45 901.07 212.04 897.46 220.65C894.68 227.29 889.43 232.45 881.76 231.24C878.8 230.77 876.27 229.42 874.25 227.21C866.97 219.27 867.54 202.87 868.21 192.71C868.51 188.19 869.07 183.77 868.73 179.23C865.43 180.67 862.28 182.58 859.18 184.41C860.43 186.41 861.7 188.37 862.6 190.57C866.24 199.47 866.44 212.13 862.58 220.99C859.77 227.45 854.94 232.19 847.46 231.29C845.61 231.06 843.84 230.58 842.26 229.57C830.88 222.31 833.22 200.63 833.87 189.12C834.1 184.89 834.11 180.65 834.39 176.41C833.63 176.31 833.02 176.09 832.24 176.11C831.24 176.14 824.51 177.27 823.83 177.67C822.1 178.68 821.04 180.91 819.72 182.37C818.65 183.56 817.46 184.63 816.18 185.58C808.27 191.49 795.91 192.79 787.94 186.28C785.2 184.05 783.46 181.11 781.66 178.13C779.56 179.65 777.61 181.36 775.47 182.82C768.77 187.41 759.93 191.42 751.63 189.81C739.21 187.41 736.49 171.76 737.24 161.16C737.66 155.14 738.97 148.97 741.44 143.44C744.05 137.61 748.22 132.33 754.65 130.67C757.01 130.06 759.36 129.97 761.65 130.87C763.18 131.48 764.3 132.51 765.59 133.48C768.03 135.31 770.38 136.57 770.58 139.94C770.66 141.24 770.31 142.59 770.17 143.88C769.8 147.37 770.09 151.67 767.82 154.59C764.86 158.4 759.63 157.45 758.23 152.81C757.22 149.46 759.02 145.92 758.23 142.57C758.05 141.8 757.65 141.21 757.34 140.5C756.09 141.13 755.17 141.53 754.23 142.62C748.93 148.72 746.23 169.41 750.78 176.22C752.97 179.49 756.83 180.38 760.54 179.81C766.91 178.84 772.52 174.92 776.44 169.94C780.27 165.06 779.24 163.61 780.32 158.14C781.36 152.96 783.49 147.93 786.56 143.63C790.39 138.27 796.15 133.99 802.78 133.01C805.18 132.65 807.55 132.95 809.94 132.76C812.06 132.6 814.05 131.91 816.21 132.09C824.27 132.78 827.65 141.47 828.69 148.41C829.28 152.3 829.18 156.47 828.87 160.38C828.7 162.51 828.39 164.5 828.44 166.64C830.29 166.31 832.88 166.19 834.35 164.85C836.37 163 836.08 154.81 836.42 151.87C837.63 141.57 838.06 131.15 839.48 120.87C839.94 117.55 839.81 112.01 842.02 109.39C843.18 108.01 845.04 107.22 846.84 107.38C853.85 107.98 851.37 115.74 851.05 120.24C850.58 126.89 849.77 133.5 849.16 140.13C848.66 145.44 848.31 150.76 847.77 156.06C847.4 159.77 847.12 163.48 846.75 167.2C846.52 169.53 845.88 171.97 846.1 174.32C846.17 175.09 846.42 175.73 846.59 176.48ZM309.2 143.73C316.16 144.57 328.82 142.22 333.64 136.71C335.27 134.85 335.97 132.62 336.04 130.18C336.11 128.05 335.78 125.95 334.53 124.17C330.96 119.13 323.64 119.78 318.38 120.99C316.12 121.51 312.84 122.15 311.42 124.19C310.16 126 309.13 140.86 309.2 143.73ZM596.22 171.38C595.92 174.77 596.23 178.28 598.15 181.23C602.93 188.53 612.57 182.57 617.2 178.19C618.74 176.73 620.06 175.04 621.27 173.3C622.18 172 623.03 170.65 623.73 169.22C624.69 167.29 625.38 163.57 627.15 162.35C629.45 160.75 633.22 162.37 633.77 165.06C634.29 167.63 630.41 174.99 629.12 177.48C627.3 180.97 625.11 184.45 622.19 187.14C615.01 193.77 601.53 197.99 592.95 191.66C590.58 189.92 589.06 187.46 587.45 185.05C584.97 187.5 582.51 189.84 579.34 191.42C577.18 192.49 574.9 193.07 572.49 193.27C570.41 193.45 568.22 193.41 566.27 192.56C559.49 189.62 558.01 179.56 558.35 173.06C558.68 166.94 560.46 161.02 560.97 154.94C561.22 151.88 561.7 147.54 559.88 144.87C559.42 144.2 558.81 143.84 558.25 143.3C556.94 143.67 555.77 143.91 554.62 144.71C548.26 149.13 544.32 165.45 542.78 172.85C542.23 175.49 541.5 182.43 539.98 184.28C539.13 185.31 537.98 185.8 536.68 185.96C533.82 186.33 530.77 184.85 530.08 181.91C529.42 179.14 530.62 175.28 530.88 172.44C531.45 166.12 531.86 159.61 531.08 153.3C530.59 149.38 528.92 142.29 523.47 143.64C514.71 145.81 509.27 171.87 508.16 179.76C507.41 185.02 508.21 193.45 500.02 191.71C494.73 190.58 495.56 186.59 496.1 182.44C497.41 172.38 498.46 162.37 497.97 152.2C497.81 148.99 495.78 139.95 496.26 138.09C497.35 133.9 503.46 132.57 506.06 136.14C507.27 137.79 507.54 140.77 508.19 142.75C510.86 139.93 513 136.7 516.32 134.52C522.84 130.25 531.37 132.04 536.27 137.95C538.14 140.22 539.26 142.95 540.39 145.63C543.05 142.48 544.74 138.42 547.95 135.74C557.25 127.99 568.06 132.99 571.6 143.7C574.23 151.64 571.72 161.61 571.07 169.81C570.84 172.62 570.21 177.47 571.02 180.11C571.25 180.87 571.67 181.36 572.03 182.04C573.1 182.06 574.05 182.23 575.1 181.9C579.08 180.63 583.58 172.72 584.92 168.94C586.16 165.42 585.75 161.57 586.27 157.92C587.72 147.64 591.31 134.17 602.62 130.94C604.4 130.43 606.24 130.1 608.1 130.32C618.22 131.47 619.96 141.84 618.27 150.08C616.52 158.65 611.35 167.74 602.45 170.45C600.44 171.06 598.3 171.15 596.22 171.38ZM366.31 180.77C367.37 180.87 368.26 181.12 369.34 180.85C373.03 179.93 375.32 175.2 376.82 172.08C380.51 164.41 382.69 155.37 384.53 147.08C385.04 144.74 385.45 142.39 386.11 140.09C387.17 136.46 389.44 132.19 393.96 133.05C395.25 133.29 396.38 133.95 397.19 134.98C399.87 138.36 397.78 143.45 396.97 147.15C395.57 153.51 391.57 169.62 393.31 175.43C393.62 176.49 394.21 177.18 394.79 178.08C395.87 177.99 396.75 178.1 397.77 177.61C401.17 176.01 403.71 169.8 404.37 166.31C404.97 163.18 404.79 159.93 405.27 156.78C405.94 152.34 406.91 147.89 408.24 143.6C409.29 140.21 410.28 135.15 414.22 134.09C417.21 133.29 420.86 134.83 421.41 138.09C421.59 139.13 421.3 140.15 421.07 141.15C420.59 143.21 419.88 145.23 419.35 147.28C417.8 153.36 416.45 159.85 416.41 166.15C416.39 169 416.46 173.89 419.34 175.47C423.05 177.49 428.72 173.67 431.32 171.23C439.11 163.94 442.92 153.45 446.66 143.72C447.31 142.03 447.9 140.16 449.1 138.76C451.19 136.32 454.83 135.67 457.22 138.1C460.49 141.44 457.92 146.23 457.09 150.02C455.5 157.28 453.9 169.61 455.84 176.72C460.39 174.88 464.35 171.29 467.43 167.48C468.55 166.09 469.48 164.29 471.03 163.32C473.43 161.83 476.06 163.04 477.31 165.43C478.04 166.84 478.15 168.43 477.69 169.93C476.45 174.01 469.04 181.91 465.62 184.58C463.78 186.02 456.39 190.02 455.77 191C454.69 192.69 455.14 200.91 454.89 203.5C453.71 215.9 447.62 239.56 430.5 234.7C416.68 230.77 420.16 214.82 424.85 205.06C427.26 200.05 430.47 195.38 434.18 191.24C435.96 189.25 437.83 187.37 439.84 185.61C440.79 184.78 442.03 184.01 442.82 183.03C444.64 180.77 444.02 177.55 443.57 174.9C441.55 176.94 439.57 179.05 437.31 180.85C430.51 186.26 419.77 190.79 411.68 185.3C410.11 184.24 408.97 182.8 407.77 181.37C405.98 183.13 404.51 185.26 402.54 186.84C397.98 190.51 391.87 190.73 387.39 186.8C385.87 185.47 384.71 183.73 383.35 182.24C381.17 185.21 378.83 188.25 375.68 190.25C373.87 191.4 371.87 192.07 369.76 192.46C362.61 193.76 357.33 190.74 355.15 183.76C351.94 173.52 355.19 157.85 357.33 147.46C357.76 145.38 358.22 143.31 358.68 141.23C359.47 137.62 360.82 132.84 365.62 133.28C367.44 133.45 368.99 134.73 369.81 136.31C371.48 139.53 369.1 146.64 368.35 150.22C366.9 157.18 363.77 171.16 365.19 177.85C365.42 178.92 365.88 179.78 366.31 180.77ZM681.79 180.64C678.73 183.13 676.02 185.93 672.34 187.52C661.75 192.11 653.73 184.39 652.22 174.14C650.24 160.69 658.22 135.55 673.61 132.98C677.05 132.4 680.53 132.98 683.62 134.57C684.56 135.05 685.4 135.73 686.33 136.21C686.98 136.54 687.52 136.95 688.27 136.99C689.21 137.04 690.02 136.37 690.91 136.2C693.62 135.65 696.94 136.66 698.12 139.38C698.55 140.38 698.51 141.33 698.41 142.38C698.12 145.23 696.99 148.12 696.27 150.88C694.66 157.02 693.09 163.24 692.37 169.56C692.03 172.63 691.87 178.69 694.79 180.65C696.09 181.52 697.79 181.43 699.22 180.98C704.82 179.21 708.85 170.5 710.45 165.31C710.97 163.63 711.14 161.56 712.09 160.05C713.95 157.08 717.89 158.14 719.17 161.13C720.17 163.43 718.93 166.46 718.21 168.7C715.47 177.2 707.7 191.12 697.8 192.17C692.3 192.74 687.3 189.99 684.39 185.36C683.43 183.84 682.74 182.18 681.79 180.64ZM597.82 161.01C599.42 160.62 600.78 160.29 602.19 159.36C606.43 156.57 610.86 148.43 607.69 143.56C607.24 142.88 606.63 142.52 606.07 141.97C605.02 142.27 604.19 142.34 603.27 143.02C600.09 145.36 597.25 155.12 597.38 158.98C597.4 159.75 597.66 160.29 597.82 161.01ZM916.96 160.7C917.73 160.64 918.35 160.73 919.12 160.53C924.8 159.01 929.62 150.22 927.53 144.64C927.14 143.6 926.47 142.98 925.82 142.14C924.74 142.27 923.96 142.16 922.98 142.75C919.36 144.88 917.12 153.7 916.87 157.66C916.8 158.7 916.9 159.67 916.96 160.7ZM955.8 160.97C957.39 160.6 958.75 160.29 960.15 159.38C964.44 156.6 968.7 148.46 965.63 143.58C965.2 142.89 964.61 142.53 964.06 141.97C963.02 142.27 962.18 142.34 961.27 143.01C958.04 145.33 955.15 155.04 955.33 158.93C955.37 159.69 955.63 160.24 955.8 160.97ZM676.52 144.5C667.98 145.44 664.18 160.11 663.76 167.13C663.54 170.65 663.34 177.01 668.39 176.81C676.72 176.49 680.69 160.93 682.1 154.51C682.87 151 684.5 146.97 680.33 145.12C679.13 144.6 677.83 144.36 676.52 144.5ZM802.5 144.07C800.84 144.99 799.28 145.87 797.9 147.2C791.97 152.92 788.7 164.47 791.2 172.37C792.19 175.47 794.07 178.1 797.03 179.56C803.38 182.68 808.76 178.35 812.5 173.48C811.27 171.76 809.79 170.42 808.43 168.82C804.57 164.26 802.86 158.44 802.68 152.55C802.58 149.37 803.11 147.3 802.5 144.07ZM815.5 144.17C814.56 145.1 813.57 145.91 812.96 147.13C810.43 152.22 814.17 159.19 817.53 162.94C818.03 161.98 818.52 161.23 818.77 160.15C819.54 156.93 819.33 148.08 817.21 145.46C816.7 144.83 816.12 144.63 815.5 144.17ZM322.51 153.36C319.58 153.73 309.95 155.03 308.28 157.26C306.79 159.25 307.09 164.09 306.87 166.55C306.65 169.05 305.37 174.59 306.17 176.79C307.66 180.9 317.13 180.55 320.63 180.1C327.62 179.21 334.89 176.09 339.02 170.14C340.43 168.13 341.17 165.93 341.24 163.48C341.43 156.93 336.41 153.86 330.5 153.21C327.87 152.92 325.13 153.04 322.51 153.36ZM845.5 188.39C844.34 194.5 842.45 211.44 845.38 216.73C845.92 217.71 846.63 218.21 847.41 218.96C848.75 218.66 849.84 218.53 850.98 217.68C858.01 212.44 856.03 194.49 849.09 189.75C847.95 188.97 846.81 188.74 845.5 188.39ZM880.5 188.17C878.91 193.94 877.61 210.29 879.65 215.76C880.15 217.1 880.88 217.84 881.79 218.88C882.85 218.71 883.79 218.7 884.78 218.2C892.6 214.2 890.9 196.62 885.24 190.9C883.87 189.52 882.26 188.89 880.5 188.17ZM443.5 197.61C441.83 199.34 440.26 201.11 438.89 203.1C436.21 206.99 430.68 217.41 432.26 222.14C432.63 223.24 433.28 223.61 434.03 224.4C435.07 224.09 435.93 224.01 436.83 223.33C440.82 220.35 445.3 204.42 444.35 199.62C444.19 198.84 443.8 198.33 443.5 197.61Z"/></svg></a>
+      <a href="https://github.com/panique/macos-menu-hover" title="GitHub"><svg width="16" height="16" viewBox="0 0 24 24" role="img" aria-label="GitHub"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg></a>
+      <a href="https://x.com/happyblackout" title="X (Twitter)"><svg width="14" height="14" viewBox="0 0 24 24" role="img" aria-label="X"><path d="M18.901 1.153h3.68l-8.04 9.19L24 22.846h-7.406l-5.8-7.584-6.638 7.584H.474l8.6-9.83L0 1.154h7.594l5.243 6.932ZM17.61 20.644h2.039L6.486 3.24H4.298Z"/></svg></a>
+      <button disabled>Quit</button>
+    </footer>
+  </section>
+
+  <main>
+    <h1>The macOS menu bar,<br>reduced to the minimum</h1>
+    <p class="hint">
+      <span class="mouse">MenuHover hides File, Edit, View and the rest until you move your pointer to the menu bar. Try it on this page.</span>
+      <span class="touch">MenuHover hides File, Edit, View and the rest until you move your pointer to the menu bar. Tap the one above to try it.</span>
+    </p>
+    <div class="ctas">
+      <div class="cta">
+        <a class="badge appstore" id="appstore"><img src="mac-app-store-badge.svg" width="242" height="62" alt="Download on the Mac App Store"></a>
+        <p><strong>$1.99</strong><span id="price">One-time purchase</span></p>
+      </div>
+      <div class="cta">
+        <a class="badge github" href="https://github.com/panique/macos-menu-hover/releases/latest">
+          <svg width="42" height="42" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>
+          <span>Download on <strong>GitHub</strong></span>
+        </a>
+        <p><strong>Free</strong>Signed and notarized DMG</p>
+      </div>
+    </div>
+    <p class="same"><span>Both are technically the same app.</span> <span>Get it on the App Store to support the developer.</span></p>
+  </main>
+
+  <div class="fine">
+    <span>Requires macOS 27 (Golden Gate) or later</span>
+    <a href="#video">Watch the video</a>
+  </div>
+</div>
+
+<section class="video" id="video">
+  <h2>See MenuHover in action</h2>
+  <p>Click the icon in the menu bar and turn on one switch. Your app menus disappear, and come back when you point at them. Quit MenuHover, and the normal menu bar returns.</p>
+  <video id="demo" src="demo.mp4" poster="demo.jpg" width="1920" height="1080" controls muted loop playsinline preload="none" aria-label="Demo: turning on the switch in MenuHover hides the menus of the current app. They appear again when the pointer moves to the menu bar."></video>
+</section>
+
+<footer class="end">
+  <a href="press.html">Press kit</a>
+  <a href="https://panique.github.io/menuhover-support/">Support</a>
+  <a href="https://panique.github.io/menuhover-support/#privacy">Privacy</a>
+  <a href="https://panique.github.io/menuhover-support/impressum.html">Impressum</a>
+</footer>
+
+<script>
+  // Paste the App Store link here once the app is live. Until then the text below the badge says "coming soon".
+  const APP_STORE_URL = "";
+
+  const $ = id => document.getElementById(id);
+  const desktop = $("desktop"), bar = $("bar"), panel = $("panel"), status = $("status"), hover = $("hover");
+  const menus = [...document.querySelectorAll(".menu")];
+  let pointerOnBar = false, pointerNearTip = false;
+
+  if (APP_STORE_URL) $("appstore").href = APP_STORE_URL;
+  else {
+    $("appstore").setAttribute("role", "link");
+    $("appstore").setAttribute("aria-disabled", "true");
+    $("price").textContent = "One-time purchase, coming soon";
+  }
+
+  const openMenu = () => menus.find(m => !m.lastElementChild.hidden);
+
+  function render() {
+    desktop.classList.toggle("hover-only", hover.checked);
+    // An open menu keeps the menus visible, like on a Mac
+    bar.classList.toggle("active", pointerOnBar || !!openMenu());
+    $("tip").classList.toggle("off", pointerOnBar || pointerNearTip || !!openMenu());
+  }
+  function showPanel(show) {
+    panel.hidden = !show;
+    status.setAttribute("aria-expanded", show);
+  }
+  function showMenu(menu) {
+    for (const m of menus) {
+      m.lastElementChild.hidden = m !== menu;
+      m.firstElementChild.setAttribute("aria-expanded", m === menu);
+    }
+    if (menu) showPanel(false);
+    render();
+  }
+
+  // Pointer on the menu bar. On touch screens, a tap does the same.
+  bar.addEventListener("pointerenter", e => { if (e.pointerType !== "touch") { pointerOnBar = true; render(); } });
+  bar.addEventListener("pointerleave", e => { if (e.pointerType !== "touch") { pointerOnBar = false; render(); } });
+  document.addEventListener("pointerdown", e => { if (e.pointerType === "touch") { pointerOnBar = bar.contains(e.target); render(); } });
+
+  document.addEventListener("pointermove", e => {
+    if (e.pointerType === "touch") return;
+    const tip = $("tip").firstElementChild.getBoundingClientRect();
+    const dx = Math.max(tip.left - e.clientX, e.clientX - tip.right, 0), dy = Math.max(tip.top - e.clientY, e.clientY - tip.bottom, 0);
+    const near = Math.hypot(dx, dy) < 50;
+    if (near !== pointerNearTip) { pointerNearTip = near; render(); }
+  });
+
+  for (const m of menus) {
+    m.firstElementChild.addEventListener("click", () => showMenu(openMenu() === m ? null : m));
+    m.addEventListener("pointerenter", e => { if (e.pointerType !== "touch" && openMenu() && openMenu() !== m) showMenu(m); });
+  }
+  // The menu entries are only for show: a click just closes the menu
+  document.querySelectorAll(".sheet").forEach(sheet => sheet.addEventListener("click", () => showMenu(null)));
+
+  hover.addEventListener("change", render);
+  status.addEventListener("click", () => { const show = panel.hidden; showMenu(null); showPanel(show); });
+
+  // Like the app: a click outside or Escape closes the panel
+  document.addEventListener("click", e => {
+    if (!e.target.closest(".menu") && openMenu()) showMenu(null);
+    if (!e.target.closest("#panel, #status, .sheet")) showPanel(false);
+  });
+  document.addEventListener("keydown", e => {
+    if (e.key !== "Escape") return;
+    showMenu(null);
+    showPanel(false);
+    if (bar.contains(document.activeElement)) document.activeElement.blur(); // a focused menu would keep the menus visible
+  });
+
+  // The video plays while it is on screen, unless the visitor paused it or prefers less motion
+  const demo = $("demo");
+  let playing = false;
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    demo.addEventListener("pause", () => { if (playing) observer.disconnect(); });
+    const observer = new IntersectionObserver(([e]) => {
+      playing = false;
+      if (e.isIntersecting) demo.play().then(() => { playing = true; }, () => {});
+      else demo.pause();
+    }, { threshold: .4 });
+    observer.observe(demo);
+  }
+
+  function placeTip() {
+    const view = menus[2].getBoundingClientRect();
+    $("tip").style.left = view.left + view.width / 2 + "px";
+  }
+  placeTip();
+
+  // The clock's width changes with date and language, so measure where the icon ends
+  function placePanel() {
+    const right = document.documentElement.clientWidth - $("status").getBoundingClientRect().right;
+    $("desktop").style.setProperty("--icon-right", right + "px");
+  }
+  addEventListener("resize", placePanel);
+  addEventListener("resize", placeTip);
+
+  function tick() {
+    const now = new Date();
+    $("clock").textContent = now.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }).replace(",", "")
+      + "  " + now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    placePanel();
+  }
+  tick();
+  setInterval(tick, 1000);
+  render();
+</script>
+</body>
+</html>
