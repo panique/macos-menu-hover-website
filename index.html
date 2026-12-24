@@ -5,8 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MenuHover: Hide App Menus in the Mac Menu Bar</title>
 <meta name="description" content="Hide app menus like File, Edit and View in your Mac menu bar and show them only on hover. For macOS 27 (Golden Gate). $1.99 on the App Store, free on GitHub.">
+<!-- Link previews need full addresses: change these if the site moves -->
+<meta property="og:url" content="https://panique.github.io/macos-menu-hover-website/">
+<meta property="og:image" content="https://panique.github.io/macos-menu-hover-website/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The macOS menu bar, reduced to the minimum. Next to it, the MenuHover panel with its switch.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="MenuHover">
 <meta property="og:title" content="MenuHover: Hide App Menus in the Mac Menu Bar">
 <meta property="og:description" content="Hide app menus like File, Edit and View in your Mac menu bar and show them only on hover.">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="icon.png">
 <style>
   :root {
@@ -14,7 +23,7 @@
     --ink: #1f1512; --soft: #4a3228; --panel: #fcfaf8; --panel-soft: #75665e;
     --edge: rgb(0 0 0 / .12); --line: rgb(0 0 0 / .1); --press: rgb(60 30 15 / .14);
     --button: #fff; --button-hover: #fff; --track: #d9d3cf;
-    --page: #fffaf5; --badge-edge: #000; --coral: #db5b3a; --cta: #c44724;
+    --page: #fffaf5; --badge-edge: #000; --badge-off: #978d89; --coral: #db5b3a; --cta: #c44724;
     --demo: linear-gradient(90deg, #ee7f5b, #f6b48a, #fbd7ae);
     --wall: #fbe3d3 url("wallpaper-light.jpg");
   }
@@ -22,7 +31,7 @@
     :root {
       --ink: #f8eee8; --soft: #f0dfd5; --panel: #241d1a; --panel-soft: #b7a399;
       --edge: rgb(255 255 255 / .16); --line: rgb(255 255 255 / .12); --press: rgb(255 255 255 / .16);
-      --button: #3e3532; --button-hover: #4e4643; --track: #5a504b; --page: #171022; --badge-edge: rgb(255 255 255 / .2);
+      --button: #3e3532; --button-hover: #4e4643; --track: #5a504b; --page: #171022; --badge-edge: rgb(255 255 255 / .2); --badge-off: #594e5a;
       --demo: linear-gradient(90deg, #a8482f, #7e3c2d, #5a2e22);
       --wall: #2a1238 url("wallpaper-dark.jpg");
     }
@@ -117,6 +126,8 @@
   .badge { display: block; height: 78px; border-radius: 17px; background: #000; border: 1px solid var(--badge-edge); transition: box-shadow .15s; }
   .badge[href]:hover { box-shadow: 0 6px 20px rgb(60 20 5 / .35); }
   .appstore { padding: 7px 14px; }
+  .appstore:not([href]) { background: var(--badge-off); border-color: transparent; } /* grey until there is an App Store link */
+  .appstore:not([href]) img { opacity: .8; }
   .badge img { display: block; width: 242px; height: 62px; }
   /* Drawn like Apple's badge, so the two buttons match */
   .github { display: flex; align-items: center; gap: 13px; padding: 0 30px 0 24px; color: #fff; text-decoration: none; }
@@ -299,7 +310,7 @@
 </footer>
 
 <script>
-  // Paste the App Store link here once the app is live. Until then the text below the badge says "coming soon".
+  // Paste the App Store link here once the app is live. Until then the badge is grey and the text below it says "coming soon".
   const APP_STORE_URL = "";
 
   const $ = id => document.getElementById(id);
