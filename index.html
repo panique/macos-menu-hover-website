@@ -16,7 +16,34 @@
 <meta property="og:title" content="MenuHover: Hide App Menus in the Mac Menu Bar">
 <meta property="og:description" content="Hide app menus like File, Edit and View in your Mac menu bar and show them only on hover.">
 <meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://panique.github.io/macos-menu-hover-website/">
 <link rel="icon" href="icon.png">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "MenuHover",
+  "description": "Mac app that hides the menus of the current app until you point at the menu bar.",
+  "url": "https://panique.github.io/macos-menu-hover-website/",
+  "image": "https://panique.github.io/macos-menu-hover-website/icon.png",
+  "applicationCategory": "UtilitiesApplication",
+  "operatingSystem": "macOS 27 or later",
+  "softwareVersion": "1.0.3",
+  "datePublished": "2026-12-24",
+  "downloadUrl": "https://github.com/panique/macos-menu-hover/releases/latest",
+  "sameAs": "https://github.com/panique/macos-menu-hover",
+  "author": {
+    "@type": "Person",
+    "name": "panique",
+    "url": "https://github.com/panique"
+  },
+  "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "USD"
+  }
+}
+</script>
 <style>
   :root {
     color-scheme: light dark;
@@ -143,6 +170,14 @@
   h2 { margin: 0; font-size: clamp(30px, 3.6vw, 46px); font-weight: 700; line-height: 1.1; letter-spacing: -.025em; }
   .video p { margin: 16px 0 40px; max-width: 34em; font-size: 19px; line-height: 1.5; color: var(--soft); }
   video { display: block; width: 100%; height: auto; border-radius: 16px; background: #f9dfc6; box-shadow: 0 0 0 1px var(--edge), 0 24px 60px rgb(70 25 40 / .2); }
+  /* Questions and answers */
+  .qa { max-width: 1184px; margin: 0 auto; padding: 0 32px 88px; }
+  .qa > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: 40px 56px; margin-top: 36px; }
+  .qa article { min-width: 0; }
+  .qa h3 { margin: 0; font-size: 20px; line-height: 1.3; letter-spacing: -.01em; }
+  .qa p { margin: 8px 0 0; max-width: 36em; font-size: 17px; line-height: 1.55; color: var(--soft); }
+  .qa a { text-underline-offset: 3px; }
+  .qa pre { margin: 12px 0; padding: 12px 14px; border-radius: 9px; background: var(--press); overflow-x: auto; font: 14px/1.5 ui-monospace, monospace; user-select: all; -webkit-user-select: all; }
   .end { max-width: 1184px; margin: 0 auto; padding: 0 32px 40px; display: flex; flex-wrap: wrap; gap: 6px 22px; font-size: 14px; color: var(--soft); }
   .end a { text-underline-offset: 3px; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); }
   .end a:hover { text-decoration-color: currentColor; }
@@ -160,6 +195,7 @@
     .fine { padding: 0 24px 24px; }
     .video { padding: 64px 24px 56px; }
     .video p { font-size: 17px; margin-bottom: 28px; }
+    .qa { padding: 0 24px 56px; }
     .end { padding: 0 24px 32px; }
     .hint { font-size: 17px; margin-top: 12px; }
     .ctas { margin-top: 24px; }
@@ -302,7 +338,47 @@
   <video id="demo" src="demo.mp4" poster="demo.jpg" width="1920" height="1080" controls muted loop playsinline preload="none" aria-label="Demo: turning on the switch in MenuHover hides the menus of the current app. They appear again when the pointer moves to the menu bar."></video>
 </section>
 
+<section class="qa" id="questions">
+  <h2>Questions and answers</h2>
+  <div>
+    <article>
+      <h3>How do I hide app menus like File and Edit on a Mac?</h3>
+      <p>In macOS 27 (Golden Gate), there are two ways. Open MenuHover and turn on “Show menus only on hover”. Or run this command in Terminal:</p>
+      <pre><code>defaults write -g MenuBarShowMenuItemsOnHover -bool true</code></pre>
+      <p>If the menus of an open app don’t hide, quit that app and open it again.</p>
+    </article>
+    <article>
+      <h3>How do I get the normal menu bar back?</h3>
+      <p>Turn off the switch, or quit MenuHover. If you used Terminal instead, run this command:</p>
+      <pre><code>defaults delete -g MenuBarShowMenuItemsOnHover</code></pre>
+      <p>If the menus of an open app stay hidden, quit that app and open it again.</p>
+    </article>
+    <article>
+      <h3>Doesn’t macOS already have a setting for this?</h3>
+      <p>Not for the menus alone. “Automatically hide and show the menu bar” in System Settings hides the whole menu bar, including the clock and icons. MenuHover hides only the menus of the current app. The setting it uses is built into macOS 27, but Apple doesn’t show it in System Settings.</p>
+    </article>
+    <article>
+      <h3>What stays visible?</h3>
+      <p>The Apple menu and the name of the current app on the left, and the icons and clock on the right. MenuHover doesn’t hide or sort menu bar icons.</p>
+    </article>
+    <article>
+      <h3>Is MenuHover safe to use?</h3>
+      <p>It only switches a macOS setting on and off. The app is signed and notarized, never connects to the internet and collects no data. You can <a href="https://github.com/panique/macos-menu-hover">read the source code</a> on GitHub. Because Apple hides the setting, a macOS update could change or remove it.</p>
+    </article>
+    <article>
+      <h3>Does it work with older versions of macOS?</h3>
+      <p>No. The setting MenuHover uses doesn’t exist before macOS 27 (Golden Gate).</p>
+    </article>
+    <article>
+      <h3>Who makes MenuHover?</h3>
+      <p>MenuHover is made by <a href="https://github.com/panique">panique</a>. It’s free on GitHub, and the Mac App Store version will cost $1.99. Other apps with similar names are separate projects.</p>
+    </article>
+  </div>
+</section>
+
 <footer class="end">
+  <span>MenuHover by panique</span>
+  <a href="https://github.com/panique/macos-menu-hover">GitHub</a>
   <a href="press.html">Press kit</a>
   <a href="https://panique.github.io/menuhover-support/">Support</a>
   <a href="https://panique.github.io/menuhover-support/#privacy">Privacy</a>
