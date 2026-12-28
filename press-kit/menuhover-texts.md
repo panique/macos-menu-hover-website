@@ -18,7 +18,7 @@ MenuHover turns it into a simple switch. The app sits in the menu bar, with no w
 
 Nothing is changed for good: when you quit MenuHover, the normal menu bar comes back. The app can start when you log in, supports light and dark mode, and collects no data.
 
-MenuHover is free on GitHub, where the source code is available too. A version for the Mac App Store costs $1.99 and is coming soon. Both are technically the same app. Buying it on the App Store supports the developer.
+MenuHover is free on GitHub, where the source code is available too.
 
 ## Quote
 
@@ -42,7 +42,7 @@ Apps that are already open may need to be reopened first. Because the setting is
 - Name: MenuHover (one word, capital M and H)
 - Category: Mac utility
 - Requires: macOS 27 (Golden Gate) or later
-- Price: Free on GitHub, $1.99 on the Mac App Store (coming soon)
+- Price: Free on GitHub
 - First release: December 24, 2026
 - Current version: 1.0.3
 - Privacy: Collects no data
